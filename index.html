@@ -3211,14 +3211,14 @@ async function unlockDK(c){const ref=FB.db.collection('users').doc(fbUser.uid);c
    if(r.i!==1){clearDK();await FB.auth.signOut();return false}
    let raw=null;if(r['f-dp'])for(const w of [c.wk.dp,c.wk.pw].filter(Boolean)){try{raw=await unwrapDK(w,r['f-dp']);break}catch(e){}}
    if(!raw&&r['f-rc']&&c.wk.rc){try{raw=await unwrapDK(c.wk.rc,normRC(r['f-rc']))}catch(e){}}
-   if(raw){const np=pendingPw;await setDK(raw);if(isPw&&np){c.wk.pw=await wrapDK(raw,np);await ref.set({wk:c.wk},{merge:true})}return true}
+   if(raw){const np=pendingPw;await setDK(raw);if(isPw&&np){c.wk.pw=await wrapDK(raw,np);await ref.set({wk:c.wk,updatedAt:FB.TS()},{merge:true})}return true}
    toast('密碼或備援碼不對，請再試一次')}}
  const raw=crypto.getRandomValues(new Uint8Array(32)),rc=newRC(),wk={rc:await wrapDK(raw,rc)};
  if(isPw&&pendingPw)wk.pw=await wrapDK(raw,pendingPw);
  else for(;;){const r=await form('<h3>設定資料密碼</h3><p class="small">你用 Google 登入，沒有可以拿來加密的密碼。請另外設一組「資料密碼」（至少 10 個字）；換新裝置時輸入它，才能讀取你的作答紀錄和筆記。</p><input id="f-dp" type="password" placeholder="資料密碼（至少 10 個字）" style="width:100%;margin-bottom:8px" autocomplete="new-password"><input id="f-dp2" type="password" placeholder="再輸入一次" style="width:100%" autocomplete="new-password">',[['取消並登出'],['設定','pri']]);
   if(r.i!==1){await FB.auth.signOut();return false}if((r['f-dp']||'').length<10){toast('資料密碼至少 10 個字');continue}if(r['f-dp']!==r['f-dp2']){toast('兩次輸入的不一樣');continue}wk.dp=await wrapDK(raw,r['f-dp']);break}
- await ref.set({wk},{merge:true});await setDK(raw);await showRC(rc);return true}
-async function newRecovery(){if(!fbUser||!DKRAW)return;const rc=newRC();const ref=FB.db.collection('users').doc(fbUser.uid);const snap=await ref.get();const wk=Object.assign({},snap.data().wk,{rc:await wrapDK(DKRAW,rc)});await ref.set({wk},{merge:true});await showRC(rc,true)}
+ await ref.set({wk,updatedAt:FB.TS()},{merge:true});await setDK(raw);await showRC(rc);return true}
+async function newRecovery(){if(!fbUser||!DKRAW)return;const rc=newRC();const ref=FB.db.collection('users').doc(fbUser.uid);const snap=await ref.get();const wk=Object.assign({},snap.data().wk,{rc:await wrapDK(DKRAW,rc)});await ref.set({wk,updatedAt:FB.TS()},{merge:true});await showRC(rc,true)}
 
 /* ---------- Firebase 帳號（只有 GitHub 版有設定） ---------- */
 function mergeInto(b,a){for(const [id,p] of Object.entries(a.prog||{})){const q=b.prog[id];if(!q||(p.n||0)>(q.n||0))b.prog[id]=Object.assign({},q||{},p,{note:(p.note||q&&q.note||''),cx:[...new Set([...(q&&q.cx||[]),...(p.cx||[])])]})}
@@ -3230,7 +3230,7 @@ function fbInit(){if(!window.firebase||!window.FB_CONFIG)return;try{firebase.ini
  FB.auth.onAuthStateChanged(async u=>{if(u){fbUser=u;await fbLoad()}else{if(fbUser){fbUser=null;IS_ADMIN=false;aiInit();DK=null;DKRAW=null;LK=LK0;S=Object.assign(blankS(),loadL(LK0)||{});rebuild()}note('未登入・存在這台裝置')}acct();route()})}
 const loadL=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 async function fbLoad(){note('同步中…');const ref=FB.db.collection('users').doc(fbUser.uid);
- try{const snap=await ref.get();const c=snap.exists?snap.data():null;myName=c&&c.name||loadL('swx-nick-'+fbUser.uid)||'';if(myName&&!(c&&c.name))FB.db.collection('users').doc(fbUser.uid).set({name:myName},{merge:true}).catch(()=>{});
+ try{const snap=await ref.get();const c=snap.exists?snap.data():null;myName=c&&c.name||loadL('swx-nick-'+fbUser.uid)||'';if(myName&&!(c&&c.name))FB.db.collection('users').doc(fbUser.uid).set({name:myName,updatedAt:FB.TS()},{merge:true}).catch(()=>{});
   if(!await unlockDK(c))return;
   const as=await ref.collection('atts').get();const base=blankS();
   if(c&&c.enc)Object.assign(base,await dec(c.enc));
@@ -3240,7 +3240,7 @@ async function fbLoad(){note('同步中…');const ref=FB.db.collection('users')
   if(hasData(anon)){mergeInto(base,anon);up=true;try{localStorage.removeItem(LK0)}catch(e){}}
   S=base;S.groups=[];LK=LK0+'-'+fbUser.uid;saveLocal();rebuild();
   if(up)save('prog',...S.atts.map(a=>'att:'+a.id));
-  note('已同步・'+(myName||'已登入'));if(S.settings.skin!=null)applySkin(S.settings.skin);FB.db.doc('admins/'+fbUser.uid).get().then(d=>{IS_ADMIN=d.exists;aiInit()},()=>{});if(!myName&&S.settings.nick){myName=S.settings.nick;acct();FB.db.collection('users').doc(fbUser.uid).set({name:myName},{merge:true}).catch(()=>{});try{localStorage.setItem('swx-nick-'+fbUser.uid,JSON.stringify(myName))}catch(e){}}
+  note('已同步・'+(myName||'已登入'));if(S.settings.skin!=null)applySkin(S.settings.skin);FB.db.doc('admins/'+fbUser.uid).get().then(d=>{IS_ADMIN=d.exists;aiInit()},()=>{});if(!myName&&S.settings.nick){myName=S.settings.nick;acct();FB.db.collection('users').doc(fbUser.uid).set({name:myName,updatedAt:FB.TS()},{merge:true}).catch(()=>{});try{localStorage.setItem('swx-nick-'+fbUser.uid,JSON.stringify(myName))}catch(e){}}
   else if(myName&&S.settings.nick!==myName){S.settings.nick=myName;save('settings')}
   if(!myName&&!loadL('swx-nickasked-'+fbUser.uid)&&!S.settings.nickAsked)setTimeout(askName,300)}
  catch(e){console.warn(e);note('同步失敗，先存本機')}}
@@ -3270,7 +3270,7 @@ async function pushStats(force){if(!fbUser||!S.groups.length)return;if(!force&&D
  for(const g of S.groups){try{await FB.db.doc('groups/'+g.id+'/members/'+fbUser.uid).set(o)}catch(e){console.warn(e)}}}
 function acct(){const b=$('#acct');if(!b)return;b.textContent=fbUser?(myName||'我的帳號'):'登入';}
 async function askName(){const n=await form('<h3>取一個暱稱</h3><p class="small mute">公開分享的筆記會顯示這個名字，看不到你的 email。只要設定一次，之後要改到右上角帳號選單「改暱稱」。</p><input id="f-name" maxlength="20" value="'+esc(myName)+'" placeholder="例如：小明" style="width:100%">',[['好','pri']]);
- try{localStorage.setItem('swx-nickasked-'+fbUser.uid,'1')}catch(e){}S.settings.nickAsked=1;save('settings');const v=(n['f-name']||'').trim().slice(0,20);if(!v){toast('之後可以在右上角帳號選單「改暱稱」設定');return}if(/維護者|管理員|站長|官方/.test(v)){toast('暱稱不能含「維護者」「管理員」「站長」「官方」，請換一個');return askName()}myName=v;S.settings.nick=v;save('settings');try{localStorage.setItem('swx-nick-'+fbUser.uid,JSON.stringify(v))}catch(e){}try{await FB.db.collection('users').doc(fbUser.uid).set({name:v},{merge:true})}catch(e){toast('暱稱已存在這台裝置，雲端同步失敗：'+e.message)}acct();note('已同步・'+v);pushStats(true);presence(true);if(S.fcode)FB.db.doc('codes/'+S.fcode).set({uid:fbUser.uid,name:v}).catch(()=>{})}
+ try{localStorage.setItem('swx-nickasked-'+fbUser.uid,'1')}catch(e){}S.settings.nickAsked=1;save('settings');const v=(n['f-name']||'').trim().slice(0,20);if(!v){toast('之後可以在右上角帳號選單「改暱稱」設定');return}if(/維護者|管理員|站長|官方/.test(v)){toast('暱稱不能含「維護者」「管理員」「站長」「官方」，請換一個');return askName()}myName=v;S.settings.nick=v;save('settings');try{localStorage.setItem('swx-nick-'+fbUser.uid,JSON.stringify(v))}catch(e){}try{await FB.db.collection('users').doc(fbUser.uid).set({name:v,updatedAt:FB.TS()},{merge:true})}catch(e){toast('暱稱已存在這台裝置，雲端同步失敗：'+e.message)}acct();note('已同步・'+v);pushStats(true);presence(true);if(S.fcode)FB.db.doc('codes/'+S.fcode).set({uid:fbUser.uid,name:v}).catch(()=>{})}
 function form(html,btns){return new Promise(r=>{const {box,close}=openDlg(html+'<p class="small mark" id="f-err" role="alert"></p>'+btnRow(btns));
  const vals=()=>{const o={i:-1};box.querySelectorAll('input').forEach(x=>o[x.id]=x.type==='checkbox'?x.checked:x.value);return o};
  box.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const o=vals();o.i=+b.dataset.i;close();r(o)});box.addEventListener('cancel',()=>{close();r({i:-1})});
@@ -3974,7 +3974,7 @@ function passResult(a){if(!a.bys)return '';const sc={};let any=0;
  return `<p class="ps-1 small">${any===1?`${esc(s)} ${v} 分：${v>=60?'達平均線':v>=50?'未滿 60，要靠其他科拉平均':'偏低，要靠其他科拉平均，也別讓任何一科掛零'}。`:'5 科都寫完才能判定及格。'}<a href="#stats">看及格預估</a></p>`}
 
 /* ---------- 維修公告・新版本提示（讀網站根目錄的 status.json） ---------- */
-const BUILD='55df3c3719';
+const BUILD='c0abd168ce';
 const freshReload=v=>{try{const u=new URL(location.href);u.searchParams.set('v',v||Date.now());location.replace(u.toString())}catch(e){location.reload()}};
 function maintInit(){if(!/^https?:/.test(location.protocol)||BUILD.startsWith('__'))return;
  let st=null,tk=null,timer=null,shown='';
@@ -4282,7 +4282,7 @@ document.addEventListener('visibilitychange',()=>{if(fbUser)presence(document.vi
 addEventListener('pagehide',()=>{if(fbUser)presence(false)});
 async function ensureCode(c){if(c&&c.fcode){S.fcode=c.fcode;try{await FB.db.doc('codes/'+c.fcode).set({uid:fbUser.uid,name:(myName||'同學').slice(0,20)})}catch(e){}return}
  for(let t=0;t<4;t++){let k='';for(let i=0;i<6;i++)k+=CODE[Math.floor(Math.random()*CODE.length)];
-  try{await FB.db.doc('codes/'+k).set({uid:fbUser.uid,name:(myName||'同學').slice(0,20)});await FB.db.collection('users').doc(fbUser.uid).set({fcode:k},{merge:true});S.fcode=k;return}catch(e){}}}
+  try{await FB.db.doc('codes/'+k).set({uid:fbUser.uid,name:(myName||'同學').slice(0,20)});await FB.db.collection('users').doc(fbUser.uid).set({fcode:k,updatedAt:FB.TS()},{merge:true});S.fcode=k;return}catch(e){}}}
 function frStart(){frStop();const me=fbUser.uid;
  frUnsub.push(FB.db.collection('friends/'+me+'/list').onSnapshot(s=>{const ids=new Set(s.docs.map(d=>d.id));
   for(const id of Object.keys(FR.list))if(!ids.has(id)){FR.list[id].un&&FR.list[id].un();delete FR.list[id];delete FR.pres[id]}
